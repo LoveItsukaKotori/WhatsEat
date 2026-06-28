@@ -1,0 +1,136 @@
+<view class="page">
+  <view class="hero-card">
+    <view>
+      <view class="eyebrow">今日决策</view>
+      <view class="title">吃什么轮盘</view>
+      <view class="subtitle">本地离线保存，不上传数据</view>
+    </view>
+    <view class="stats-grid">
+      <view class="stat-item">
+        <text class="stat-number">{{totalCount}}</text>
+        <text class="stat-label">菜品</text>
+      </view>
+      <view class="stat-item">
+        <text class="stat-number">{{enabledCount}}</text>
+        <text class="stat-label">启用</text>
+      </view>
+      <view class="stat-item">
+        <text class="stat-number">{{recentCount}}</text>
+        <text class="stat-label">避重</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <block wx:for="{{tabs}}" wx:key="id">
+      <button class="tab {{activeTab === item.id ? 'active' : ''}}" data-tab="{{item.id}}" bindtap="switchTab">
+        {{item.label}}
+      </button>
+    </block>
+  </view>
+
+  <view wx:if="{{message}}" class="message">{{message}}</view>
+
+  <view wx:if="{{activeTab === 'wheel'}}" class="panel wheel-panel">
+    <view class="wheel-machine {{spinning ? 'spinning' : ''}}">
+      <view class="machine-top">
+        <view class="bubble bubble-a"></view>
+        <view class="bubble bubble-b"></view>
+        <view class="bubble bubble-c"></view>
+      </view>
+      <view class="result-window">
+        <text class="result-label">{{spinning ? '正在抽取' : '今日推荐'}}</text>
+        <text class="result-name">{{selectedMeal ? selectedMeal.name : (rollingMealName || '转一下试试')}}</text>
+        <text wx:if="{{relaxedAvoidance}}" class="result-tip">已自动放宽避重范围</text>
+      </view>
+      <view class="machine-base">
+        <button class="primary-button" bindtap="spinWheel" disabled="{{spinning || !hasCandidates}}">
+          {{spinning ? '抽取中...' : (selectedMeal ? '重转一次' : '开始转')}}
+        </button>
+        <button class="success-button" bindtap="confirmMeal" disabled="{{!selectedMeal || spinning}}">就吃这个</button>
+      </view>
+    </view>
+
+    <view class="candidate-card">
+      <view class="section-title">候选菜品</view>
+      <view wx:if="{{candidates.length === 0}}" class="empty-state">还没有可用菜品，去菜单里启用或添加一个吧</view>
+      <view wx:else class="candidate-list">
+        <block wx:for="{{candidates}}" wx:key="id">
+          <view class="candidate-chip {{item.name === rollingMealName ? 'active' : ''}}">{{item.name}}</view>
+        </block>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{activeTab === 'meals'}}" class="panel">
+    <view class="section-title">添加菜品</view>
+    <view class="form-card">
+      <input class="text-input" placeholder="例如：番茄牛腩饭" value="{{newMealName}}" bindinput="onNewMealNameInput" />
+      <view class="inline-field">
+        <text>权重</text>
+        <input class="number-input" type="number" min="1" max="5" value="{{newMealWeight}}" bindinput="onNewMealWeightInput" />
+        <text class="muted">1-5</text>
+      </view>
+      <button class="primary-button full" bindtap="addMeal">添加到菜单</button>
+    </view>
+
+    <view class="section-title with-gap">菜单管理</view>
+    <view class="meal-list">
+      <block wx:for="{{meals}}" wx:key="id">
+        <view class="meal-row">
+          <switch class="meal-switch" checked="{{item.enabled}}" data-id="{{item.id}}" bindchange="toggleMeal" />
+          <view class="meal-main">
+            <input class="meal-name-input" value="{{item.name}}" data-id="{{item.id}}" bindblur="renameMeal" />
+            <view class="weight-line">
+              <text>权重</text>
+              <input class="mini-number-input" type="number" min="1" max="5" value="{{item.weight}}" data-id="{{item.id}}" bindblur="changeMealWeight" />
+            </view>
+          </view>
+          <button class="icon-danger" data-id="{{item.id}}" bindtap="deleteMeal">删</button>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <view wx:if="{{activeTab === 'history'}}" class="panel">
+    <view class="section-head">
+      <view>
+        <view class="section-title">最近吃过</view>
+        <view class="muted">确认“就吃这个”后才会写入历史</view>
+      </view>
+      <button class="ghost-danger" bindtap="clearHistory" disabled="{{history.length === 0}}">清空</button>
+    </view>
+
+    <view wx:if="{{history.length === 0}}" class="empty-state large">还没有确认过菜品</view>
+    <view wx:else class="history-list">
+      <block wx:for="{{history}}" wx:key="id">
+        <view class="history-row">
+          <view>
+            <view class="history-name">{{item.mealName}}</view>
+            <view class="muted">{{item.displayTime}}</view>
+          </view>
+          <button class="icon-danger" data-id="{{item.id}}" bindtap="deleteHistory">删</button>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <view wx:if="{{activeTab === 'settings'}}" class="panel">
+    <view class="section-title">设置</view>
+    <view class="setting-card">
+      <view>
+        <view class="setting-name">最近避重天数</view>
+        <view class="muted">{{avoidDays}} 天内确认吃过的菜品优先避开</view>
+      </view>
+      <input class="number-input" type="number" min="0" max="30" value="{{avoidDays}}" bindblur="updateAvoidDays" />
+    </view>
+
+    <view class="setting-card danger-card">
+      <view>
+        <view class="setting-name">恢复默认菜单</view>
+        <view class="muted">清空历史，并恢复内置菜品</view>
+      </view>
+      <button class="ghost-danger" bindtap="resetAllData">恢复</button>
+    </view>
+  </view>
+</view>
